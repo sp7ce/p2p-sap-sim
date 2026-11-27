@@ -1,0 +1,65 @@
+"""Database setup for the P2P simulator."""
+import sqlite3
+from pathlib import Path
+
+DB_PATH = Path("p2p.db")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS vendors (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS materials (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    description TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    price REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS purchase_requisitions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    material_id INTEGER NOT NULL REFERENCES materials(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    requester TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'OPEN'
+);
+
+CREATE TABLE IF NOT EXISTS purchase_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    pr_id INTEGER NOT NULL REFERENCES purchase_requisitions(id),
+    vendor_id INTEGER NOT NULL REFERENCES vendors(id),
+    material_id INTEGER NOT NULL REFERENCES materials(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    unit_price REAL NOT NULL,
+    status TEXT NOT NULL DEFAULT 'OPEN'
+);
+
+CREATE TABLE IF NOT EXISTS goods_receipts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0)
+);
+
+CREATE TABLE IF NOT EXISTS invoices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    unit_price REAL NOT NULL,
+    match_status TEXT NOT NULL
+);
+"""
+
+
+def get_connection(db_path=DB_PATH):
+    """Open the database and return a connection."""
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def init_db(conn):
+    """Create all tables if they do not exist."""
+    conn.executescript(SCHEMA)
+    conn.commit()
