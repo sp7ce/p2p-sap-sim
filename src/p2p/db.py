@@ -92,6 +92,27 @@ CREATE TABLE IF NOT EXISTS invoices (
     unit_price REAL NOT NULL,
     match_status TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS accounts (
+    code TEXT PRIMARY KEY,
+    name TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS journal_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    description TEXT NOT NULL,
+    po_id INTEGER REFERENCES purchase_orders(id),
+    movement_id INTEGER REFERENCES stock_movements(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS journal_lines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    entry_id INTEGER NOT NULL REFERENCES journal_entries(id),
+    account_code TEXT NOT NULL REFERENCES accounts(code),
+    debit REAL NOT NULL DEFAULT 0 CHECK (debit >= 0),
+    credit REAL NOT NULL DEFAULT 0 CHECK (credit >= 0)
+);
 """
 
 

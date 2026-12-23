@@ -1,4 +1,5 @@
 """Goods receipts per PO line with stock ledger (SAP MIGO, movement 101)."""
+from src.p2p.accounting import GR_IR, INVENTORY, add_entry, ensure_accounts
 
 MOVEMENT_GR = "101"
 
@@ -13,13 +14,16 @@ def received_of(conn, po_item_id):
 
 
 def post_gr_item(conn, po_id, item_no, storage_location_id, quantity):
-    """Receive goods for one PO line and return the movement id."""
+    """Receive goods for one PO line and return the movement id.
+
+    Also posts Dr Inventory / Cr GR/IR for quantity x PO line price.
+    """
     if quantity <= 0:
         raise ValueError("Received quantity must be greater than 0")
 
     item = conn.execute(
-        "SELECT id, material_id, plant_id, quantity FROM purchase_order_items "
-        "WHERE po_id = ? AND item_no = ?",
+        "SELECT id, material_id, plant_id, quantity, unit_price "
+        "FROM purchase_order_items WHERE po_id = ? AND item_no = ?",
         (po_id, item_no),
     ).fetchone()
     if item is None:
@@ -41,6 +45,9 @@ def post_gr_item(conn, po_id, item_no, storage_location_id, quantity):
             f"already received {already}, cannot receive {quantity} more"
         )
 
+    ensure_accounts(conn)
+    value = round(quantity * item["unit_price"], 2)
+
     try:
         cur = conn.execute(
             "INSERT INTO stock_movements "
@@ -55,6 +62,7 @@ def post_gr_item(conn, po_id, item_no, storage_location_id, quantity):
                 item["id"],
             ),
         )
+        movement_id = cur.lastrowid
         conn.execute(
             "INSERT INTO stock (material_id, storage_location_id, quantity) "
             "VALUES (?, ?, ?) "
@@ -68,11 +76,19 @@ def post_gr_item(conn, po_id, item_no, storage_location_id, quantity):
             "UPDATE purchase_order_items SET status = ? WHERE id = ?",
             (status, item["id"]),
         )
+        if value > 0:
+            add_entry(
+                conn,
+                f"GR PO {po_id} item {item_no}",
+                [(INVENTORY, value, 0), (GR_IR, 0, value)],
+                po_id=po_id,
+                movement_id=movement_id,
+            )
         conn.commit()
     except Exception:
         conn.rollback()
         raise
-    return cur.lastrowid
+    return movement_id
 
 
 def stock_of(conn, material_id, storage_location_id):
