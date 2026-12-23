@@ -16,11 +16,36 @@ CREATE TABLE IF NOT EXISTS plants (
     name TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS storage_locations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    plant_id INTEGER NOT NULL REFERENCES plants(id),
+    code TEXT NOT NULL,
+    name TEXT NOT NULL,
+    UNIQUE (plant_id, code)
+);
+
 CREATE TABLE IF NOT EXISTS materials (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     description TEXT NOT NULL,
     unit TEXT NOT NULL,
     price REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS stock (
+    material_id INTEGER NOT NULL REFERENCES materials(id),
+    storage_location_id INTEGER NOT NULL REFERENCES storage_locations(id),
+    quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+    PRIMARY KEY (material_id, storage_location_id)
+);
+
+CREATE TABLE IF NOT EXISTS stock_movements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    movement_type TEXT NOT NULL,
+    material_id INTEGER NOT NULL REFERENCES materials(id),
+    storage_location_id INTEGER NOT NULL REFERENCES storage_locations(id),
+    quantity INTEGER NOT NULL CHECK (quantity != 0),
+    po_id INTEGER REFERENCES purchase_orders(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS purchase_requisitions (
