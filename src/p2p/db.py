@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS stock_movements (
     storage_location_id INTEGER NOT NULL REFERENCES storage_locations(id),
     quantity INTEGER NOT NULL CHECK (quantity != 0),
     po_id INTEGER REFERENCES purchase_orders(id),
+    po_item_id INTEGER REFERENCES purchase_order_items(id),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

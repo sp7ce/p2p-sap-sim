@@ -3,6 +3,15 @@
 MOVEMENT_GR = "101"
 
 
+def received_of(conn, po_item_id):
+    """Return the total quantity received so far for one PO line."""
+    return conn.execute(
+        "SELECT COALESCE(SUM(quantity), 0) AS total FROM stock_movements "
+        "WHERE po_item_id = ? AND movement_type = ?",
+        (po_item_id, MOVEMENT_GR),
+    ).fetchone()["total"]
+
+
 def post_gr_item(conn, po_id, item_no, storage_location_id, quantity):
     """Receive goods for one PO line and return the movement id."""
     if quantity <= 0:
@@ -25,11 +34,7 @@ def post_gr_item(conn, po_id, item_no, storage_location_id, quantity):
     if location["plant_id"] != item["plant_id"]:
         raise ValueError("Storage location belongs to a different plant than the PO line")
 
-    already = conn.execute(
-        "SELECT COALESCE(SUM(quantity), 0) AS total FROM stock_movements "
-        "WHERE po_id = ? AND material_id = ? AND movement_type = ?",
-        (po_id, item["material_id"], MOVEMENT_GR),
-    ).fetchone()["total"]
+    already = received_of(conn, item["id"])
     if already + quantity > item["quantity"]:
         raise ValueError(
             f"PO {po_id} item {item_no}: ordered {item['quantity']}, "
@@ -39,9 +44,16 @@ def post_gr_item(conn, po_id, item_no, storage_location_id, quantity):
     try:
         cur = conn.execute(
             "INSERT INTO stock_movements "
-            "(movement_type, material_id, storage_location_id, quantity, po_id) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (MOVEMENT_GR, item["material_id"], storage_location_id, quantity, po_id),
+            "(movement_type, material_id, storage_location_id, quantity, "
+            "po_id, po_item_id) VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                MOVEMENT_GR,
+                item["material_id"],
+                storage_location_id,
+                quantity,
+                po_id,
+                item["id"],
+            ),
         )
         conn.execute(
             "INSERT INTO stock (material_id, storage_location_id, quantity) "
