@@ -29,3 +29,37 @@ def create_po(conn, pr_id, vendor_id):
     )
     conn.commit()
     return cur.lastrowid
+
+
+def create_po_multi(conn, vendor_id, items):
+    """Create a PO with several lines and return its id.
+
+    items is a list of (material_id, plant_id, quantity, unit_price).
+    Lines are numbered 10, 20, 30, like in SAP.
+    """
+    if not items:
+        raise ValueError("A PO needs at least one line")
+    for material_id, plant_id, quantity, unit_price in items:
+        if quantity <= 0:
+            raise ValueError("Line quantity must be greater than 0")
+        if unit_price < 0:
+            raise ValueError("Line price cannot be negative")
+    try:
+        cur = conn.execute(
+            "INSERT INTO purchase_orders (vendor_id) VALUES (?)", (vendor_id,)
+        )
+        po_id = cur.lastrowid
+        item_no = 10
+        for material_id, plant_id, quantity, unit_price in items:
+            conn.execute(
+                "INSERT INTO purchase_order_items "
+                "(po_id, item_no, material_id, plant_id, quantity, unit_price) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (po_id, item_no, material_id, plant_id, quantity, unit_price),
+            )
+            item_no += 10
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    return po_id

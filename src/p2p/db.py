@@ -10,6 +10,12 @@ CREATE TABLE IF NOT EXISTS vendors (
     name TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS plants (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS materials (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     description TEXT NOT NULL,
@@ -27,12 +33,24 @@ CREATE TABLE IF NOT EXISTS purchase_requisitions (
 
 CREATE TABLE IF NOT EXISTS purchase_orders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    pr_id INTEGER NOT NULL REFERENCES purchase_requisitions(id),
+    pr_id INTEGER REFERENCES purchase_requisitions(id),
     vendor_id INTEGER NOT NULL REFERENCES vendors(id),
+    material_id INTEGER REFERENCES materials(id),
+    quantity INTEGER CHECK (quantity > 0),
+    unit_price REAL,
+    status TEXT NOT NULL DEFAULT 'OPEN'
+);
+
+CREATE TABLE IF NOT EXISTS purchase_order_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+    item_no INTEGER NOT NULL,
     material_id INTEGER NOT NULL REFERENCES materials(id),
+    plant_id INTEGER NOT NULL REFERENCES plants(id),
     quantity INTEGER NOT NULL CHECK (quantity > 0),
     unit_price REAL NOT NULL,
-    status TEXT NOT NULL DEFAULT 'OPEN'
+    status TEXT NOT NULL DEFAULT 'OPEN',
+    UNIQUE (po_id, item_no)
 );
 
 CREATE TABLE IF NOT EXISTS goods_receipts (
